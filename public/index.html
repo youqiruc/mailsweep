@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MailSweep — 智能邮件管理</title>
+  <meta name="description" content="智能邮件分类与批量清理工具">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-icon">📧</div>
+        <h1 class="brand-name">MailSweep</h1>
+      </div>
+
+      <nav class="sidebar-nav">
+        <button class="nav-item active" data-view="dashboard" id="nav-dashboard">
+          <span class="nav-icon">📊</span>
+          <span class="nav-text">仪表盘</span>
+        </button>
+        <button class="nav-item" data-view="emails" id="nav-emails">
+          <span class="nav-icon">📨</span>
+          <span class="nav-text">邮件管理</span>
+        </button>
+        <button class="nav-item" data-view="settings" id="nav-settings">
+          <span class="nav-icon">⚙️</span>
+          <span class="nav-text">账户设置</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-accounts" id="sidebar-accounts">
+        <h3 class="sidebar-section-title">已连接账户</h3>
+        <div id="account-list-sidebar"></div>
+      </div>
+
+      <div class="sidebar-footer">
+        <span class="sidebar-version">v1.0 · 本地运行</span>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- Header -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle" id="menu-toggle">☰</button>
+          <h2 class="page-title" id="page-title">仪表盘</h2>
+        </div>
+        <div class="topbar-right">
+          <div class="search-box" id="search-box" style="display:none;">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="search-input" placeholder="搜索邮件..." autocomplete="off">
+          </div>
+          <button class="btn btn-primary btn-fetch" id="btn-fetch-all" style="display:none;">
+            <span class="btn-icon">🔄</span>
+            获取邮件
+          </button>
+        </div>
+      </header>
+
+      <!-- View: Dashboard -->
+      <section class="view active" id="view-dashboard">
+        <div class="empty-state" id="dashboard-empty">
+          <div class="empty-icon">📭</div>
+          <h3>欢迎使用 MailSweep</h3>
+          <p>添加邮箱账户开始管理你的邮件</p>
+          <button class="btn btn-primary btn-lg" id="btn-goto-settings">
+            <span class="btn-icon">➕</span>
+            添加邮箱账户
+          </button>
+        </div>
+
+        <div class="dashboard-content" id="dashboard-content" style="display:none;">
+          <!-- Stats Cards -->
+          <div class="stats-grid" id="stats-grid">
+            <div class="stat-card stat-total">
+              <div class="stat-value" id="stat-total">0</div>
+              <div class="stat-label">邮件总数</div>
+              <div class="stat-icon">📬</div>
+            </div>
+            <div class="stat-card stat-unread">
+              <div class="stat-value" id="stat-unread">0</div>
+              <div class="stat-label">未读邮件</div>
+              <div class="stat-icon">📩</div>
+            </div>
+            <div class="stat-card stat-size">
+              <div class="stat-value" id="stat-size">0 MB</div>
+              <div class="stat-label">占用空间</div>
+              <div class="stat-icon">💾</div>
+            </div>
+            <div class="stat-card stat-accounts">
+              <div class="stat-value" id="stat-accounts">0</div>
+              <div class="stat-label">已连接账户</div>
+              <div class="stat-icon">👤</div>
+            </div>
+          </div>
+
+          <!-- Pie Chart (standalone, full width) -->
+          <div class="chart-card chart-card-pie">
+            <h3 class="chart-title">📊 邮件分类分布 <span class="chart-hint">点击扇区进入该分类</span></h3>
+            <div class="chart-container chart-container-pie">
+              <canvas id="chart-categories"></canvas>
+            </div>
+          </div>
+
+          <!-- Category Quick Actions -->
+          <div class="category-actions">
+            <h3 class="section-title">⚡ 快速清理</h3>
+            <div class="category-grid" id="category-grid"></div>
+          </div>
+
+          <!-- Top Senders -->
+          <div class="top-senders">
+            <h3 class="section-title">📤 发件人排行</h3>
+            <div class="senders-list" id="senders-list"></div>
+          </div>
+
+          <!-- Timeline Chart (at bottom, compact) -->
+          <div class="chart-card chart-card-timeline">
+            <h3 class="chart-title">📈 邮件时间趋势</h3>
+            <div class="chart-container chart-container-timeline">
+              <canvas id="chart-timeline"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- View: Email Management -->
+      <section class="view" id="view-emails">
+        <div class="email-toolbar">
+          <div class="category-tabs-wrapper">
+            <div class="category-tabs" id="category-tabs"></div>
+          </div>
+          <div class="email-actions">
+            <div class="selection-group">
+              <button class="btn btn-sm btn-select" id="btn-select-all" title="全选">☑ 全选</button>
+              <button class="btn btn-sm btn-select" id="btn-deselect-all" title="全不选">☐ 全不选</button>
+              <button class="btn btn-sm btn-select" id="btn-invert-selection" title="反选">⇄ 反选</button>
+            </div>
+            <div class="action-divider"></div>
+            <button class="btn btn-danger btn-sm" id="btn-delete-selected" disabled>
+              🗑️ 删除选中
+            </button>
+            <button class="btn btn-danger-outline btn-sm" id="btn-delete-category" disabled>
+              🧹 清空此类别
+            </button>
+          </div>
+        </div>
+
+        <div class="email-list" id="email-list">
+          <div class="email-list-empty">
+            <p>选择一个类别或获取邮件以开始</p>
+          </div>
+        </div>
+
+        <div class="pagination" id="pagination" style="display:none;">
+          <button class="btn btn-sm" id="btn-prev-page">‹ 上一页</button>
+          <span class="page-info" id="page-info">1 / 1</span>
+          <button class="btn btn-sm" id="btn-next-page">下一页 ›</button>
+        </div>
+      </section>
+
+      <!-- View: Settings -->
+      <section class="view" id="view-settings">
+        <div class="settings-content">
+          <div class="settings-section">
+            <h3 class="section-title">➕ 添加邮箱账户</h3>
+            <form class="account-form" id="account-form">
+              <div class="form-group">
+                <label>邮箱类型</label>
+                <select id="input-provider" class="form-select">
+                  <option value="">选择邮箱类型...</option>
+                </select>
+              </div>
+              <div class="provider-hint" id="provider-hint" style="display:none;"></div>
+              <div class="form-group">
+                <label>邮箱地址</label>
+                <input type="email" id="input-email" class="form-input" placeholder="your@email.com" required>
+              </div>
+              <div class="form-group">
+                <label>密码 / 授权码</label>
+                <div class="password-input-wrapper">
+                  <input type="password" id="input-password" class="form-input" placeholder="应用专用密码 / 授权码" required>
+                  <button type="button" class="password-toggle" id="password-toggle">👁️</button>
+                </div>
+              </div>
+              <div class="form-group custom-server" id="custom-server-fields" style="display:none;">
+                <label>IMAP 服务器</label>
+                <input type="text" id="input-host" class="form-input" placeholder="imap.example.com">
+                <div class="form-row">
+                  <div class="form-group">
+                    <label>端口</label>
+                    <input type="number" id="input-port" class="form-input" value="993">
+                  </div>
+                  <div class="form-group">
+                    <label class="checkbox-label">
+                      <input type="checkbox" id="input-secure" checked>
+                      <span>SSL/TLS</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary btn-lg btn-full" id="btn-add-account">
+                <span class="btn-icon">🔗</span>
+                连接并添加
+              </button>
+            </form>
+          </div>
+
+          <div class="settings-section">
+            <h3 class="section-title">📋 已添加账户</h3>
+            <div id="account-list-settings" class="account-list"></div>
+          </div>
+
+          <div class="settings-section">
+            <h3 class="section-title">⚙️ 获取设置</h3>
+            <div class="form-group">
+              <label>获取天数</label>
+              <input type="number" id="setting-days" class="form-input" value="30" min="1" max="365">
+              <span class="form-hint">获取最近 N 天的邮件</span>
+            </div>
+            <div class="form-group">
+              <label>获取数量上限</label>
+              <input type="number" id="setting-limit" class="form-input" value="200" min="10" max="1000">
+              <span class="form-hint">每个账户最多获取多少封</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loading-overlay" style="display:none;">
+      <div class="loading-spinner"></div>
+      <div class="loading-text" id="loading-text">加载中...</div>
+      <div class="loading-progress" id="loading-progress"></div>
+    </div>
+
+    <!-- Confirm Dialog -->
+    <div class="dialog-overlay" id="dialog-overlay" style="display:none;">
+      <div class="dialog">
+        <div class="dialog-icon" id="dialog-icon">⚠️</div>
+        <h3 class="dialog-title" id="dialog-title">确认</h3>
+        <p class="dialog-message" id="dialog-message"></p>
+        <div class="dialog-actions">
+          <button class="btn btn-secondary" id="dialog-cancel">取消</button>
+          <button class="btn btn-danger" id="dialog-confirm">确认删除</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <!-- Email Preview Panel -->
+    <div class="preview-overlay" id="preview-overlay" style="display:none;">
+      <div class="preview-panel">
+        <div class="preview-header">
+          <h3 class="preview-subject" id="preview-subject"></h3>
+          <button class="preview-close" id="preview-close">✕</button>
+        </div>
+        <div class="preview-meta" id="preview-meta"></div>
+        <div class="preview-body" id="preview-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

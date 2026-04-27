@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.mailsweep-data.json
+.env
+*.dmg
+.DS_Store
